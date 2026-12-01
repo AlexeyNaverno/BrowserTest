@@ -24,8 +24,9 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.110" />
+    <!-- Keep per-platform publish overrides from leaking into the platform-neutral core library. -->
     <ProjectReference Include="..\OnlyProxyBrowser.Core\OnlyProxyBrowser.Core.csproj"
-                      GlobalPropertiesToRemove="RuntimeIdentifier;RuntimeIdentifiers" />
+                      GlobalPropertiesToRemove="RuntimeIdentifier;RuntimeIdentifiers;TargetFrameworks" />
     <MauiIcon Include="Resources\AppIcon\appicon.svg" Color="#0B1220" />
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0B1220" BaseSize="128,128" />
   </ItemGroup>
