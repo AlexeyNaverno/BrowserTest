@@ -13,13 +13,13 @@ internal static class AndroidProxyOverride
             throw new PlatformNotSupportedException("This Android System WebView does not support proxy override.");
 
         var proxy = localProxyUri.GetLeftPart(UriPartial.Authority);
-        var config = new ProxyConfig.Builder()
-            .AddProxyRule(proxy)
-            .RemoveImplicitRules()
-            .Build();
+        var config = new ProxyConfig.Builder()!
+            .AddProxyRule(proxy)!
+            .RemoveImplicitRules()!
+            .Build()!;
 
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        ProxyController.Instance.SetProxyOverride(
+        ProxyController.Instance!.SetProxyOverride(
             config,
             new InlineExecutor(),
             new CompletionRunnable(() => completion.TrySetResult()));

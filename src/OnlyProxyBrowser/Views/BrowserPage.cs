@@ -248,7 +248,7 @@ public sealed class BrowserPage : ContentPage
             var native = handler.PlatformView;
             native.Settings.JavaScriptEnabled = false;
             native.Settings.JavaScriptCanOpenWindowsAutomatically = false;
-            native.Settings.SupportMultipleWindows = false;
+            native.Settings.SetSupportMultipleWindows(false);
             native.Settings.AllowFileAccess = false;
             native.Settings.AllowContentAccess = false;
             native.Settings.AllowFileAccessFromFileURLs = false;
@@ -288,7 +288,7 @@ public sealed class BrowserPage : ContentPage
 
     private async void OnChangeProxyClicked(object? sender, EventArgs e)
     {
-        var accepted = await DisplayAlert(
+        var accepted = await DisplayAlertAsync(
             "Сменить прокси",
             "Приложение удалит сохранённый профиль и закроется. После повторного запуска можно ввести новый proxy.",
             "Удалить и закрыть",
@@ -300,7 +300,7 @@ public sealed class BrowserPage : ContentPage
         {
             await _profileStore.RemoveAsync();
             await _session.StopAsync();
-            await DisplayAlert("Профиль удалён", "Запустите OnlyProxyBrowser снова, чтобы настроить новый proxy.", "ОК");
+            await DisplayAlertAsync("Профиль удалён", "Запустите OnlyProxyBrowser снова, чтобы настроить новый proxy.", "ОК");
             Application.Current?.Quit();
         }
         catch (Exception)
