@@ -85,6 +85,7 @@ jobs:
           dotnet publish src/OnlyProxyBrowser/OnlyProxyBrowser.csproj \
             --configuration Release \
             --framework net10.0-android36.0 \
+            --property:TargetFrameworks=net10.0-android36.0 \
             --runtime ${{ matrix.rid }} \
             --property:AndroidPackageFormats=apk \
             --output artifacts/${{ matrix.rid }} \
@@ -139,6 +140,7 @@ jobs:
           & dotnet publish src/OnlyProxyBrowser/OnlyProxyBrowser.csproj `
             --configuration Release `
             --framework net10.0-windows10.0.19041.0 `
+            --property:TargetFrameworks=net10.0-windows10.0.19041.0 `
             --runtime '${{ matrix.rid }}' `
             --property:WindowsPackageType=None `
             --output 'artifacts/${{ matrix.rid }}' 2>&1 | Tee-Object -FilePath $log
