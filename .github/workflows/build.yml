@@ -41,7 +41,10 @@ jobs:
               tail -n 100 "$RUNNER_TEMP/dotnet-test.log"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            diagnostics=$(tail -n 100 "$RUNNER_TEMP/dotnet-test.log")
+            diagnostics=$(grep -E -A8 -B2 'Failed|Error Message|Stack Trace|Exception|Test Run|error ' "$RUNNER_TEMP/dotnet-test.log" | tail -n 80)
+            if [[ -z "$diagnostics" ]]; then
+              diagnostics=$(tail -n 50 "$RUNNER_TEMP/dotnet-test.log")
+            fi
             escaped="${diagnostics//'%'/'%25'}"
             escaped="${escaped//$'\r'/'%0D'}"
             escaped="${escaped//$'\n'/'%0A'}"
