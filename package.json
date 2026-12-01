@@ -1,0 +1,13 @@
+{
+  "name": "only-proxy-browser-validation",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Proxy profile validation checks for OnlyProxyBrowser",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

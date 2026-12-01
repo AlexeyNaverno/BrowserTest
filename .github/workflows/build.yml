@@ -1,0 +1,164 @@
+name: build-and-test
+
+on:
+  push:
+    branches:
+      - main
+      - "arena/**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Node and .NET tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm test
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Run .NET unit and integration tests
+        shell: bash
+        run: |
+          set +e
+          dotnet test tests/OnlyProxyBrowser.Core.Tests/OnlyProxyBrowser.Core.Tests.csproj --configuration Release --logger "console;verbosity=normal" 2>&1 | tee "$RUNNER_TEMP/dotnet-test.log"
+          result=${PIPESTATUS[0]}
+          if [[ "$result" -ne 0 ]]; then
+            {
+              echo "## .NET test failure details"
+              echo '```text'
+              tail -n 100 "$RUNNER_TEMP/dotnet-test.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            diagnostics=$(grep -E -A8 -B2 'Failed|Error Message|Stack Trace|Exception|Test Run|error ' "$RUNNER_TEMP/dotnet-test.log" | tail -n 80)
+            if [[ -z "$diagnostics" ]]; then
+              diagnostics=$(tail -n 50 "$RUNNER_TEMP/dotnet-test.log")
+            fi
+            escaped="${diagnostics//'%'/'%25'}"
+            escaped="${escaped//$'\r'/'%0D'}"
+            escaped="${escaped//$'\n'/'%0A'}"
+            printf '::error title=dotnet test log::%s\n' "$escaped"
+          fi
+          exit "$result"
+
+  android:
+    name: Android ${{ matrix.rid }} APK
+    needs: validate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rid:
+          - android-arm64
+          - android-arm
+          - android-x64
+          - android-x86
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: android-actions/setup-android@v4
+      - name: Install Android platform tools
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+      - name: Publish APK
+        shell: bash
+        run: |
+          set +e
+          dotnet publish src/OnlyProxyBrowser/OnlyProxyBrowser.csproj \
+            --configuration Release \
+            --framework net10.0-android36.0 \
+            --property:OnlyProxyBrowserTargetFramework=net10.0-android36.0 \
+            --runtime ${{ matrix.rid }} \
+            --property:AndroidPackageFormats=apk \
+            --output artifacts/${{ matrix.rid }} \
+            2>&1 | tee "$RUNNER_TEMP/publish.log"
+          result=${PIPESTATUS[0]}
+          if [[ "$result" -ne 0 ]]; then
+            {
+              echo "## Android publish failure details"
+              echo '```text'
+              tail -n 100 "$RUNNER_TEMP/publish.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            diagnostics=$(grep -E -A5 -B2 'error|Exception|FAILED|failed' "$RUNNER_TEMP/publish.log" | tail -n 60)
+            if [[ -z "$diagnostics" ]]; then
+              diagnostics=$(tail -n 50 "$RUNNER_TEMP/publish.log")
+            fi
+            escaped="${diagnostics//'%'/'%25'}"
+            escaped="${escaped//$'\r'/'%0D'}"
+            escaped="${escaped//$'\n'/'%0A'}"
+            printf '::error title=Android publish diagnostics::%s\n' "$escaped"
+          fi
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OnlyProxyBrowser-0.0.1-${{ matrix.rid }}-engineering
+          path: artifacts/${{ matrix.rid }}/
+          if-no-files-found: error
+          retention-days: 30
+
+  windows:
+    name: Windows ${{ matrix.rid }} app
+    needs: validate
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rid:
+          - win-x86
+          - win-x64
+          - win-arm64
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Install MAUI Windows workload
+        run: dotnet workload install maui-windows
+      - name: Publish unpackaged Windows app
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'windows-publish.log'
+          & dotnet publish src/OnlyProxyBrowser/OnlyProxyBrowser.csproj `
+            --configuration Release `
+            --framework net10.0-windows10.0.19041.0 `
+            --property:OnlyProxyBrowserTargetFramework=net10.0-windows10.0.19041.0 `
+            --runtime '${{ matrix.rid }}' `
+            --property:WindowsPackageType=None `
+            --output 'artifacts/${{ matrix.rid }}' 2>&1 | Tee-Object -FilePath $log
+          $result = $LASTEXITCODE
+          if ($result -ne 0) {
+            $diagnostics = @(Select-String -Path $log -Pattern 'error|Exception|failed|NETSDK|MSB' -Context 2, 3 | Select-Object -Last 60 | ForEach-Object { $_.ToString() })
+            if ($diagnostics.Count -eq 0) {
+              $diagnostics = @(Get-Content $log | Select-Object -Last 80)
+            }
+            $details = $diagnostics -join "`n"
+            @('## Windows publish failure details', '```text', $details, '```') | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+            $escaped = $details.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Host "::error title=Windows publish diagnostics::$escaped"
+          }
+          exit $result
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OnlyProxyBrowser-0.0.1-${{ matrix.rid }}-engineering
+          path: artifacts/${{ matrix.rid }}/
+          if-no-files-found: error
+          retention-days: 30
