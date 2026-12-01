@@ -28,7 +28,25 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test tests/OnlyProxyBrowser.Core.Tests/OnlyProxyBrowser.Core.Tests.csproj --configuration Release
+      - name: Run .NET unit and integration tests
+        shell: bash
+        run: |
+          set +e
+          dotnet test tests/OnlyProxyBrowser.Core.Tests/OnlyProxyBrowser.Core.Tests.csproj --configuration Release --logger "console;verbosity=normal" 2>&1 | tee "$RUNNER_TEMP/dotnet-test.log"
+          result=${PIPESTATUS[0]}
+          if [[ "$result" -ne 0 ]]; then
+            {
+              echo "## .NET test failure details"
+              echo '```text'
+              tail -n 100 "$RUNNER_TEMP/dotnet-test.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            tail -n 50 "$RUNNER_TEMP/dotnet-test.log" | while IFS= read -r line; do
+              escaped="${line//'%'/'%25'}"
+              printf '::error title=dotnet test::%s\n' "$escaped"
+            done
+          fi
+          exit "$result"
 
   android:
     name: Android ${{ matrix.rid }} APK

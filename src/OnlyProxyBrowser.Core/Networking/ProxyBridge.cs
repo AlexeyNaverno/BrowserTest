@@ -34,8 +34,12 @@ public sealed class ProxyBridge : IAsyncDisposable
                 // Always keep Titanium's network dial pinned to a private loopback relay. Apart from
                 // adding TLS for HTTPS proxies, this avoids the library's same-host proxy shortcut
                 // ever making a direct socket connection to a site that resembles the upstream host.
-                relay = new UpstreamProxyRelay(profile.Host, profile.Port, useTls: profile.Kind == ProxyKind.Https);
-                await relay.StartAsync(cancellationToken).ConfigureAwait(false);
+                var upstreamRelay = new UpstreamProxyRelay(
+                    profile.Host,
+                    profile.Port,
+                    useTls: profile.Kind == ProxyKind.Https);
+                relay = upstreamRelay;
+                await upstreamRelay.StartAsync(cancellationToken).ConfigureAwait(false);
 
                 for (var attempt = 0; attempt < 3; attempt++)
                 {
@@ -47,7 +51,7 @@ public sealed class ProxyBridge : IAsyncDisposable
 
                     try
                     {
-                        var upstream = CreateUpstream(profile, relay.LocalPort);
+                        var upstream = CreateUpstream(profile, upstreamRelay.LocalPort);
                         var endpoint = new ExplicitProxyEndPoint(IPAddress.Loopback, 0, decryptSsl: false);
 
                         // Keep every outbound request on the one user-selected upstream. In particular,
@@ -69,10 +73,11 @@ public sealed class ProxyBridge : IAsyncDisposable
                         if (endpoint.Port is < 1 or > 65535)
                             throw new InvalidOperationException("The local listener did not receive a valid port.");
 
+                        var localProxyUri = new Uri($"http://127.0.0.1:{endpoint.Port}", UriKind.Absolute);
                         _server = server;
-                        _upstreamRelay = relay;
+                        _upstreamRelay = upstreamRelay;
+                        LocalProxyUri = localProxyUri;
                         relay = null; // Ownership transfers to the running bridge.
-                        LocalProxyUri = new Uri($"http://127.0.0.1:{endpoint.Port}", UriKind.Absolute);
                         return;
                     }
                     catch (OperationCanceledException)

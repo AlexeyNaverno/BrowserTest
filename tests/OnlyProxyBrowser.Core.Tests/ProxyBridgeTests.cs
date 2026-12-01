@@ -28,9 +28,10 @@ public sealed class ProxyBridgeTests
         await browser.GetStream().WriteAsync(Encoding.ASCII.GetBytes(request));
 
         var received = await upstreamRequest.WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.True(
-            received.StartsWith($"GET http://127.0.0.1:{fakeProxy.Port}/proxy-target HTTP/1.1", StringComparison.Ordinal),
-            $"Expected an absolute-form request through the upstream proxy, got: {received}");
+        Assert.StartsWith(
+            $"GET http://127.0.0.1:{fakeProxy.Port}/proxy-target HTTP/1.1",
+            received,
+            StringComparison.Ordinal);
         Assert.Contains(
             "Proxy-Authorization: Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("alice:secret")),
             received,
@@ -50,7 +51,7 @@ public sealed class ProxyBridgeTests
         await new ProxyTunnelProbe().VerifyAsync(bridge.LocalProxyUri!);
 
         var received = await upstreamRequest.WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.True(received.StartsWith("CONNECT example.com:443 HTTP/1.1", StringComparison.Ordinal));
+        Assert.StartsWith("CONNECT example.com:443 HTTP/1.1", received, StringComparison.Ordinal);
         Assert.Contains(
             "Proxy-Authorization: Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("alice:secret")),
             received,
@@ -103,7 +104,7 @@ public sealed class ProxyBridgeTests
             try
             {
                 using var accepted = await possibleDirectConnection;
-                Assert.True(false, "The origin accepted a direct connection while the proxy was unreachable.");
+                Assert.Fail("The origin accepted a direct connection while the proxy was unreachable.");
             }
             catch (OperationCanceledException)
             {
