@@ -4,7 +4,7 @@ An in-app Android and Windows browser prototype with a mandatory user-supplied H
 
 ## Status
 
-The repository contains the proxy research, MVP specification, profile validator, a .NET MAUI application skeleton, a loopback bridge and unit-test foundations. The native implementation is still unverified. **No APK, EXE, MSIX or verified 0.0.1 pre-release has been built yet.** This sandbox has Node.js but no .NET SDK, JDK, Android SDK/ADB or Windows SDK. A GitHub Actions matrix is defined in `.github/workflows/build.yml`, but it has not yet run; native builds and target-device leak tests are still required.
+The repository contains the proxy research, MVP specification, profile validator, a .NET MAUI application skeleton, a loopback bridge and unit-test foundations. GitHub Actions run [46727757299](https://github.com/AlexeyNaverno/BrowserTest/actions/runs/46727757299) passed the Node/.NET tests and published engineering builds for all configured Android ABIs and Windows RIDs. These CI builds are not signed release packages and do not replace target-device integration and network-leak tests, so **a verified 0.0.1 pre-release is not ready yet**. This sandbox has Node.js but no .NET SDK, JDK, Android SDK/ADB or Windows SDK.
 
 ## Project documents
 
