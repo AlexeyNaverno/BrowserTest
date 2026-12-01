@@ -1,0 +1,21 @@
+# .NET / MAUI build output
+**/bin/
+**/obj/
+TestResults/
+artifacts/
+
+# IDE and user-specific state
+.vs/
+.idea/
+*.user
+*.suo
+*.userprefs
+
+# Java / Android
+.gradle/
+local.properties
+*.keystore
+*.jks
+
+# Node
+node_modules/
