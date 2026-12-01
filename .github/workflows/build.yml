@@ -41,10 +41,11 @@ jobs:
               tail -n 100 "$RUNNER_TEMP/dotnet-test.log"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            tail -n 50 "$RUNNER_TEMP/dotnet-test.log" | while IFS= read -r line; do
-              escaped="${line//'%'/'%25'}"
-              printf '::error title=dotnet test::%s\n' "$escaped"
-            done
+            diagnostics=$(tail -n 100 "$RUNNER_TEMP/dotnet-test.log")
+            escaped="${diagnostics//'%'/'%25'}"
+            escaped="${escaped//$'\r'/'%0D'}"
+            escaped="${escaped//$'\n'/'%0A'}"
+            printf '::error title=dotnet test log::%s\n' "$escaped"
           fi
           exit "$result"
 
