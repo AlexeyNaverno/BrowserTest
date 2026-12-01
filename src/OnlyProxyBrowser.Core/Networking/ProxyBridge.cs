@@ -53,6 +53,15 @@ public sealed class ProxyBridge : IAsyncDisposable
                     {
                         var upstream = CreateUpstream(profile, upstreamRelay.LocalPort);
                         var endpoint = new ExplicitProxyEndPoint(IPAddress.Loopback, 0, decryptSsl: false);
+                        endpoint.BeforeTunnelConnectRequest += (_, connectArgs) =>
+                        {
+                            // Titanium otherwise sends an optimistic CONNECT 200 before it opens the
+                            // upstream tunnel. Preconnect so a successful response means the selected
+                            // upstream accepted this route; an outage must fail before the browser starts
+                            // a tunnel that cannot reach its destination.
+                            connectArgs.EstablishServerConnectionBeforeResponse = true;
+                            return Task.CompletedTask;
+                        };
 
                         // Keep every outbound request on the one user-selected upstream. In particular,
                         // do not enable auto-detect/WPAD or the library's system-proxy integration.
